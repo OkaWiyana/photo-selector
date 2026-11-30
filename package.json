@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.2",
-    "@vercel/speed-insights": "^2.0.0",
+    "@vercel/speed-insights": "^2.1.1",
     "googleapis": "^174.0.1",
     "next": "^16.4.6",
     "react": "19.2.8",
