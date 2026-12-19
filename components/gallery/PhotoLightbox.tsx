@@ -128,6 +128,7 @@ export function PhotoLightbox({
             fill
             className="object-contain transition-opacity duration-200"
             sizes="100vw"
+            referrerPolicy="no-referrer"
             priority
           />
         </div>
