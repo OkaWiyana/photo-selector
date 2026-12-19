@@ -21,7 +21,9 @@ export function PhotoCard({
   onOpenPreview,
   index,
 }: PhotoCardProps) {
-  const [currentSrc, setCurrentSrc] = useState<string>(photo.src);
+  const [currentSrc, setCurrentSrc] = useState<string>(
+    photo.thumbnailSrc || photo.src,
+  );
   const [imageError, setImageError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -37,7 +39,7 @@ export function PhotoCard({
       photo.id &&
       !photo.id.startsWith("photo-")
     ) {
-      setCurrentSrc(`/api/drive-image/${photo.id}`);
+      setCurrentSrc(`/api/drive-image/${photo.id}?sz=w600`);
     } else {
       setImageError(true);
     }
@@ -64,6 +66,7 @@ export function PhotoCard({
           alt={photo.name}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          referrerPolicy="no-referrer"
           className={`object-cover transition-transform duration-300 group-hover:scale-105 ${
             isLoaded ? "opacity-100" : "opacity-0"
           } ${isSelected ? "brightness-[0.9]" : ""}`}

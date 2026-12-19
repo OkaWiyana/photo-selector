@@ -1,7 +1,10 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { getGalleryWithPhotos } from "@/lib/services/gallery-service";
 import { GalleryContainer } from "@/components/gallery/GalleryContainer";
 import { GalleryErrorState } from "@/components/gallery/GalleryErrorState";
+
+const getCachedGalleryWithPhotos = cache(getGalleryWithPhotos);
 
 interface PageProps {
   params: Promise<{
@@ -11,7 +14,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
-  const { gallery } = await getGalleryWithPhotos(id);
+  const { gallery } = await getCachedGalleryWithPhotos(id);
 
   if (!gallery) {
     return {
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function GalleryPage({ params }: PageProps) {
   const { id } = await params;
-  const { gallery, error, errorMessage } = await getGalleryWithPhotos(id);
+  const { gallery, error, errorMessage } = await getCachedGalleryWithPhotos(id);
 
   if (!gallery && error === "NOT_FOUND") {
     notFound();

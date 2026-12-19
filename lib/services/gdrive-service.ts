@@ -92,7 +92,10 @@ export async function fetchPhotosFromDriveFolder(
     }
 
     const photos: Photo[] = allFiles.map((file) => {
-      // Use permanent Google Drive thumbnail endpoint (never expires, fast, zero server overhead)
+      // Use smaller thumbnail for the grid and high-res preview for the lightbox
+      const thumbnailSrc = file.id
+        ? `https://drive.google.com/thumbnail?id=${file.id}&sz=w600`
+        : "/icon.png";
       const previewSrc = file.id
         ? `https://drive.google.com/thumbnail?id=${file.id}&sz=w1200`
         : "/icon.png";
@@ -105,6 +108,7 @@ export async function fetchPhotosFromDriveFolder(
         id: file.id || `file_${Math.random()}`,
         name: file.name || "Untitled Photo.jpg",
         src: previewSrc,
+        thumbnailSrc,
         aspectRatio,
         width,
         height,
