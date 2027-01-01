@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { Gallery, CreateGalleryInput, CreateGalleryResult, SupabaseGalleryRow } from "@/lib/types/gallery";
 import { MOCK_GALLERY } from "@/lib/data/mock-gallery";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/lib/data/gallery-store";
 import { extractDriveFolderId } from "@/lib/utils/gdrive";
 import { fetchPhotosFromDriveFolder, FetchDrivePhotosResult } from "@/lib/services/gdrive-service";
-import { getSupabaseClient, getSupabaseAdminClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { formatPhoneNumberForWhatsApp } from "@/lib/utils/whatsapp";
 
 export interface GetGalleryWithPhotosResult {
@@ -40,8 +41,8 @@ export async function getGalleryWithPhotos(id: string): Promise<GetGalleryWithPh
 
   let storedGallery: Gallery | null = null;
 
-  // 1. Primary Source of Truth: Query Supabase galleries table
-  const supabase = getSupabaseClient();
+  // 1. Primary Source of Truth: Query Supabase galleries table (server-side service role)
+  const supabase = getSupabaseAdminClient();
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -189,9 +190,8 @@ export async function createGalleryConfig(
     };
   }
 
-  // Generate unique gallery ID safe for public URLs
-  const randomSuffix = Math.random().toString(36).substring(2, 7);
-  const galleryId = `gal_${Date.now().toString(36)}_${randomSuffix}`;
+  // Generate cryptographically unpredictable gallery ID safe for public URLs
+  const galleryId = `gal_${randomBytes(9).toString("base64url")}`;
 
   const newGallery: Gallery = {
     id: galleryId,
@@ -246,7 +246,7 @@ export async function saveGallerySelection(
   // Always persist to local runtime memory store as immediate fallback
   saveSelectionToStore(galleryId, selectedFilenames);
 
-  const supabase = getSupabaseAdminClient() || getSupabaseClient();
+  const supabase = getSupabaseAdminClient();
   if (supabase) {
     try {
       // Check if a selection record already exists for this gallery_id
@@ -294,21 +294,43 @@ export async function saveGallerySelection(
 }
 
 /**
- * Retrieves client selected filenames and gallery metadata for Editor Workspace integration
+ * Retrieves client selected filenames and gallery metadata for Editor Workspace integration.
+ * Queries gallery metadata directly without fetching all photos from Google Drive.
  */
 export async function getGallerySelection(galleryId: string): Promise<{
   clientName: string;
   galleryTitle: string;
   selectedFilenames: string[];
 } | null> {
-  const result = await getGalleryWithPhotos(galleryId);
-  if (!result.gallery) return null;
+  if (!galleryId) return null;
 
+  if (galleryId === "demo" || galleryId === "sample") {
+    const memSelection = getSelectionFromStore(galleryId);
+    return {
+      clientName: MOCK_GALLERY.clientName,
+      galleryTitle: MOCK_GALLERY.title,
+      selectedFilenames: memSelection?.selectedFilenames || [],
+    };
+  }
+
+  let clientName: string | null = null;
+  let galleryTitle: string | null = null;
   let selectedFilenames: string[] = [];
 
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseAdminClient();
   if (supabase) {
     try {
+      const { data: galleryRow } = await supabase
+        .from("galleries")
+        .select("client_name")
+        .eq("id", galleryId)
+        .maybeSingle();
+
+      if (galleryRow?.client_name) {
+        clientName = galleryRow.client_name;
+        galleryTitle = `${galleryRow.client_name} Photo Proofing`;
+      }
+
       const { data } = await supabase
         .from("gallery_selections")
         .select("selected_filenames")
@@ -319,9 +341,19 @@ export async function getGallerySelection(galleryId: string): Promise<{
         selectedFilenames = data.selected_filenames as string[];
       }
     } catch {
-      // ignore error
+      // ignore error and check fallback store
     }
   }
+
+  if (!clientName) {
+    const memGallery = getGalleryFromStore(galleryId);
+    if (memGallery) {
+      clientName = memGallery.clientName;
+      galleryTitle = memGallery.title;
+    }
+  }
+
+  if (!clientName) return null;
 
   // Fallback to local memory store if not found in Supabase
   if (selectedFilenames.length === 0) {
@@ -332,8 +364,8 @@ export async function getGallerySelection(galleryId: string): Promise<{
   }
 
   return {
-    clientName: result.gallery.clientName,
-    galleryTitle: result.gallery.title,
+    clientName,
+    galleryTitle: galleryTitle || `${clientName} Photo Proofing`,
     selectedFilenames,
   };
 }
@@ -358,7 +390,7 @@ export interface GallerySelectionSummary {
  * Merges data from both legacy gallery_selections (submitted via WA) and new shared_selections (live sync) tables.
  */
 export async function getAllGalleriesWithSelections(): Promise<GallerySelectionSummary[]> {
-  const supabase = getSupabaseClient() || getSupabaseAdminClient();
+  const supabase = getSupabaseAdminClient();
   const summaryMap = new Map<string, GallerySelectionSummary>();
 
   // 1. Fetch from Supabase if available
@@ -525,13 +557,18 @@ export async function updateGalleryConfig(
   }
   if (input.driveUrl !== undefined && input.driveUrl.trim()) {
     const extractedId = extractDriveFolderId(input.driveUrl.trim());
-    if (extractedId) {
-      newDriveFolderId = extractedId;
-      updates.drive_folder_id = extractedId;
+    if (!extractedId) {
+      return { success: false, error: "Invalid Google Drive folder URL." };
     }
+    newDriveFolderId = extractedId;
+    updates.drive_folder_id = extractedId;
   }
-  if (input.maxSelections !== undefined && !isNaN(input.maxSelections) && input.maxSelections > 0) {
-    updates.max_selections = Number(input.maxSelections);
+  if (input.maxSelections !== undefined) {
+    const parsedMax = Number(input.maxSelections);
+    if (isNaN(parsedMax) || !Number.isInteger(parsedMax) || parsedMax <= 0) {
+      return { success: false, error: "Maximum selections must be a positive integer." };
+    }
+    updates.max_selections = parsedMax;
   }
   if (input.whatsappNumber !== undefined && input.whatsappNumber.trim()) {
     updates.whatsapp_number = formatPhoneNumberForWhatsApp(input.whatsappNumber.trim());
@@ -556,7 +593,7 @@ export async function updateGalleryConfig(
   });
 
   // Update Supabase if available
-  const supabase = getSupabaseAdminClient() || getSupabaseClient();
+  const supabase = getSupabaseAdminClient();
   if (supabase && Object.keys(updates).length > 0) {
     try {
       const { error } = await supabase.from("galleries").update(updates).eq("id", id);
@@ -581,7 +618,7 @@ export async function deleteGalleryConfig(id: string): Promise<{ success: boolea
   deleteGalleryFromStore(id);
 
   // Delete from Supabase if available
-  const supabase = getSupabaseAdminClient() || getSupabaseClient();
+  const supabase = getSupabaseAdminClient();
   if (supabase) {
     try {
       await supabase.from("shared_selections").delete().eq("gallery_id", id);

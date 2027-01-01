@@ -20,6 +20,9 @@ export interface Gallery {
   createdAt?: string;
 }
 
+/** Safe subset of Gallery sent to public client browser components. */
+export type PublicGallery = Omit<Gallery, "driveFolderId" | "clientWhatsappNumber">;
+
 export interface SupabaseGalleryRow {
   id: string;
   client_name: string;

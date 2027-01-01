@@ -16,6 +16,7 @@ export function CreateGalleryForm() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedTemplate, setCopiedTemplate] = useState(false);
   const [editableClientWa, setEditableClientWa] = useState("");
+  const [waError, setWaError] = useState<string | null>(null);
 
   // Local form state for controlled inputs
   const [formData, setFormData] = useState({
@@ -109,16 +110,17 @@ export function CreateGalleryForm() {
       editableClientWa ||
       result?.clientWhatsappNumber ||
       formData.clientWhatsappNumber;
-    if (!targetPhone) {
-      alert("Silakan masukkan No. WA Klien terlebih dahulu.");
+    if (!targetPhone.trim()) {
+      setWaError("Silakan masukkan No. WA Klien terlebih dahulu.");
       return;
     }
 
+    setWaError(null);
     const waUrl = generateClientWhatsAppLink(targetPhone, {
       driveUrl: currentDriveUrl,
       galleryUrl: fullGalleryUrl,
     });
-    window.open(waUrl, "_blank");
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleCreateAnother = () => {
@@ -252,10 +254,18 @@ export function CreateGalleryForm() {
                 type="tel"
                 placeholder="cth: 08123456789 atau 628123456789"
                 value={editableClientWa}
-                onChange={(e) => setEditableClientWa(e.target.value)}
+                onChange={(e) => {
+                  setEditableClientWa(e.target.value);
+                  if (waError) setWaError(null);
+                }}
                 className="flex-1 rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
+            {waError && (
+              <p role="alert" className="text-[11px] text-red-400">
+                {waError}
+              </p>
+            )}
           </div>
 
           {/* Rendered Chat Message Box */}

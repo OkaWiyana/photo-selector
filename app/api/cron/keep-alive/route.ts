@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { verifySecretValue } from "@/lib/auth/admin-session";
 
-export async function GET(_request: NextRequest) {
-  const supabase = getSupabaseClient();
+export async function GET(request: NextRequest) {
+  const cronSecret = process.env.CRON_SECRET?.replace(/^['"]|['"]$/g, "").trim();
+  if (cronSecret) {
+    const authHeader = request.headers.get("authorization") || "";
+    const provided = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const authorized = await verifySecretValue(provided, cronSecret);
+    if (!authorized) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  const supabase = getSupabaseAdminClient();
 
   if (!supabase) {
     return NextResponse.json(
-      {
-        error: "Supabase client not initialized",
-      },
-      { status: 500 },
+      { error: "Supabase client not initialized" },
+      { status: 500 }
     );
   }
 
@@ -19,7 +28,7 @@ export async function GET(_request: NextRequest) {
     .limit(1);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Database ping failed" }, { status: 500 });
   }
 
   return NextResponse.json({

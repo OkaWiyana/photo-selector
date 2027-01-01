@@ -1,10 +1,12 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { CreateGalleryForm } from "@/components/admin/CreateGalleryForm";
+import { logoutAdminAction } from "@/app/admin/actions";
 
 export const metadata: Metadata = {
   title: "Create Gallery | Photographer Admin",
   description: "Configure a new client photo proofing gallery from a Google Drive folder.",
+  robots: { index: false, follow: false },
 };
 
 export default function AdminPage() {
@@ -44,10 +46,14 @@ export default function AdminPage() {
               <span>Editor Workspace</span>
             </Link>
 
-            <div className="flex items-center gap-2 text-xs font-mono font-semibold text-emerald-400 uppercase tracking-wider">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Photographer Admin
-            </div>
+            <form action={logoutAdminAction}>
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/50 text-zinc-400 hover:text-red-300 text-xs font-mono border border-zinc-800 hover:border-red-500/30 transition-colors"
+              >
+                Logout
+              </button>
+            </form>
           </div>
         </div>
       </header>
