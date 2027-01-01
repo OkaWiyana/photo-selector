@@ -183,7 +183,7 @@ export function useSharedSelections({
           }
         },
       )
-      .on("broadcast", { event: "selection_reset" }, () => {
+      .on("broadcast", { event: "selections_reset" }, () => {
         if (!mountedRef.current) return;
         setSelectedIds(new Set());
         setSelectedPhotos(new Map());

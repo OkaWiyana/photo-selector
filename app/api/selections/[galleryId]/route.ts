@@ -1,25 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getSupabaseAdminClient,
-  getSupabaseClient,
-} from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { MOCK_GALLERY } from "@/lib/data/mock-gallery";
 import {
   clearMockSharedSelection,
   getGalleryFromStore,
   getMockSharedSelections,
 } from "@/lib/data/gallery-store";
-import { count } from "console";
 
 /**
  * GET /api/selections/[galleryId]
  * Returns the current shared selections for a gallery.
- * Used for initial data load and WhatsApp message generation.
- * Supports both Supabase database and local demo/mock galleries.
+ * Uses server-side service role client so locked-down RLS policies stay intact.
+ * Only returns non-sensitive fields required for live selection sync.
  */
 export async function GET(
   _request: NextRequest,
-  { params }: { params: Promise<{ galleryId: string }> },
+  { params }: { params: Promise<{ galleryId: string }> }
 ) {
   const { galleryId } = await params;
 
@@ -28,12 +24,7 @@ export async function GET(
   }
 
   try {
-    let galleryInfo: {
-      id: string;
-      maxSelections: number;
-      clientName: string;
-      whatsappNumber: string;
-    } | null = null;
+    let galleryInfo: { id: string; maxSelections: number } | null = null;
     let selections: {
       photo_id: string;
       photo_name: string;
@@ -41,12 +32,12 @@ export async function GET(
     }[] = [];
 
     // 1. Try querying Supabase if available
-    const supabase = getSupabaseClient();
+    const supabase = getSupabaseAdminClient();
     if (supabase) {
       try {
         const { data: dbGallery, error: galleryError } = await supabase
           .from("galleries")
-          .select("id, max_selections, client_name, whatsapp_number")
+          .select("id, max_selections")
           .eq("id", galleryId)
           .maybeSingle();
 
@@ -54,8 +45,6 @@ export async function GET(
           galleryInfo = {
             id: dbGallery.id,
             maxSelections: dbGallery.max_selections,
-            clientName: dbGallery.client_name,
-            whatsappNumber: dbGallery.whatsapp_number,
           };
 
           const { data: dbSelections, error: selectionsError } = await supabase
@@ -69,10 +58,7 @@ export async function GET(
           }
         }
       } catch (dbErr) {
-        console.warn(
-          "[API] Supabase query error, checking fallback store:",
-          dbErr,
-        );
+        console.warn("[API] Supabase query error, checking fallback store:", dbErr);
       }
     }
 
@@ -87,8 +73,6 @@ export async function GET(
         galleryInfo = {
           id: fallbackGallery.id,
           maxSelections: fallbackGallery.maxSelections,
-          clientName: fallbackGallery.clientName,
-          whatsappNumber: fallbackGallery.whatsappNumber,
         };
         selections = getMockSharedSelections(galleryId);
       }
@@ -101,26 +85,22 @@ export async function GET(
     return NextResponse.json({
       galleryId: galleryInfo.id,
       maxSelections: galleryInfo.maxSelections,
-      clientName: galleryInfo.clientName,
-      whatsappNumber: galleryInfo.whatsappNumber,
       selections: selections || [],
     });
   } catch (err) {
     console.error("[API] Unexpected error fetching selections:", err);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: Promise<{ galleryId: string }> },
+  { params }: { params: Promise<{ galleryId: string }> }
 ) {
   const { galleryId } = await params;
-  if (!galleryId)
+  if (!galleryId || typeof galleryId !== "string" || galleryId.length > 100) {
     return NextResponse.json({ error: "Invalid gallery ID" }, { status: 400 });
+  }
 
   if (
     galleryId === "demo" ||
@@ -132,8 +112,9 @@ export async function DELETE(
   }
 
   const supabase = getSupabaseAdminClient();
-  if (!supabase)
+  if (!supabase) {
     return NextResponse.json({ error: "Database Error" }, { status: 503 });
+  }
 
   const { error } = await supabase
     .from("shared_selections")
@@ -141,8 +122,9 @@ export async function DELETE(
     .eq("gallery_id", galleryId);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[API] Error resetting selections:", error.message);
+    return NextResponse.json({ error: "Failed to reset selections" }, { status: 500 });
   }
 
-  return NextResponse.json({ sucsses: true, count: 0 });
+  return NextResponse.json({ success: true, count: 0 });
 }

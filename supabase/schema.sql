@@ -14,19 +14,9 @@ CREATE TABLE IF NOT EXISTS galleries (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Migration for existing galleries table:
--- ALTER TABLE galleries ADD COLUMN IF NOT EXISTS client_whatsapp_number TEXT;
-
 -- Enable Row Level Security (RLS)
+-- Locked down: accessed exclusively server-side via SUPABASE_SERVICE_ROLE_KEY.
 ALTER TABLE galleries ENABLE ROW LEVEL SECURITY;
-
--- Allow public read access to galleries by public ID
-CREATE POLICY "Allow public read access to galleries"
-  ON galleries FOR SELECT
-  USING (true);
-
--- Note on Security Architecture:
--- Gallery records are created server-side or via public form.
 
 -- ==========================================================
 -- Table: gallery_selections (Client Selection Persistence)
@@ -39,21 +29,8 @@ CREATE TABLE IF NOT EXISTS gallery_selections (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Locked down: accessed exclusively server-side via SUPABASE_SERVICE_ROLE_KEY.
 ALTER TABLE gallery_selections ENABLE ROW LEVEL SECURITY;
-
--- Allow public read access
-CREATE POLICY "Allow public read access to gallery_selections"
-  ON gallery_selections FOR SELECT
-  USING (true);
-
--- Allow public insert and update access for client proofing submissions
-CREATE POLICY "Allow public insert access to gallery_selections"
-  ON gallery_selections FOR INSERT
-  WITH CHECK (true);
-
-CREATE POLICY "Allow public update access to gallery_selections"
-  ON gallery_selections FOR UPDATE
-  USING (true);
 
 -- ==========================================================
 -- Table: shared_selections (Shared Live Photo Selection)
@@ -77,20 +54,10 @@ CREATE INDEX IF NOT EXISTS idx_shared_selections_gallery_id
 ALTER TABLE shared_selections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared_selections REPLICA IDENTITY FULL;
 
+-- Read-only policy scoped to valid galleries so Realtime postgres_changes works.
+-- Writes go exclusively through server-side API routes using service_role.
 CREATE POLICY "shared_selections_select"
   ON shared_selections FOR SELECT
-  USING (
-    EXISTS (SELECT 1 FROM galleries WHERE galleries.id = shared_selections.gallery_id)
-  );
-
-CREATE POLICY "shared_selections_insert"
-  ON shared_selections FOR INSERT
-  WITH CHECK (
-    EXISTS (SELECT 1 FROM galleries WHERE galleries.id = shared_selections.gallery_id)
-  );
-
-CREATE POLICY "shared_selections_delete"
-  ON shared_selections FOR DELETE
   USING (
     EXISTS (SELECT 1 FROM galleries WHERE galleries.id = shared_selections.gallery_id)
   );
@@ -149,5 +116,10 @@ BEGIN
   RETURN v_result;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION toggle_photo_selection(TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION toggle_photo_selection(TEXT, TEXT, TEXT) FROM anon;
+REVOKE ALL ON FUNCTION toggle_photo_selection(TEXT, TEXT, TEXT) FROM authenticated;
+GRANT EXECUTE ON FUNCTION toggle_photo_selection(TEXT, TEXT, TEXT) TO service_role;
 
 ALTER PUBLICATION supabase_realtime ADD TABLE shared_selections;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { EditingJob } from "@/lib/types/editor";
+import { logoutAdminAction } from "@/app/admin/actions";
 
 interface EditorHeaderProps {
   currentJob: EditingJob;
@@ -114,6 +115,15 @@ export function EditorHeader({
             </svg>
             <span className="hidden sm:inline">Reset</span>
           </button>
+
+          <form action={logoutAdminAction}>
+            <button
+              type="submit"
+              className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/40 text-zinc-400 hover:text-red-300 text-xs font-mono transition-colors border border-zinc-800"
+            >
+              Logout
+            </button>
+          </form>
         </div>
       </div>
     </header>

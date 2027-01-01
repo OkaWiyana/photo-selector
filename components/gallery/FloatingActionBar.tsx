@@ -34,6 +34,7 @@ export function FloatingActionBar({
   const [isCopying, setIsCopying] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [waFallbackUrl, setWaFallbackUrl] = useState<string | null>(null);
 
   // Helper to fetch authoritative selections before taking action
   const getAuthoritativePhotos = useCallback(async (): Promise<Photo[]> => {
@@ -110,7 +111,7 @@ export function FloatingActionBar({
         selectedPhotos: finalPhotos,
       });
 
-      // window.open(url, "_blank", "noopener,noreferrer");
+      setWaFallbackUrl(url);
       window.location.href = url;
     } finally {
       setIsSending(false);
@@ -160,6 +161,31 @@ export function FloatingActionBar({
   return (
     <>
       <div className="fixed bottom-0 inset-x-0 z-30 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80 px-3.5 py-2.5 sm:px-6 sm:py-3.5 shadow-2xl">
+        {waFallbackUrl && (
+          <div className="mx-auto max-w-6xl mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-100">
+            <span>
+              Jangan lupa tekan tombol <strong>Kirim</strong> di WhatsApp agar daftar foto masuk ke fotografer.
+            </span>
+            <div className="flex items-center gap-2">
+              <a
+                href={waFallbackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-emerald-300 hover:text-white whitespace-nowrap"
+              >
+                Buka WhatsApp Lagi
+              </a>
+              <button
+                type="button"
+                onClick={() => setWaFallbackUrl(null)}
+                aria-label="Tutup pengingat"
+                className="text-emerald-300/70 hover:text-white px-1"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
         <div className="mx-auto max-w-6xl flex items-center justify-between gap-3">
           {/* Left: Compact Selection Counter & Filename preview */}
           <div className="flex flex-col min-w-0 pr-1">
