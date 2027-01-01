@@ -9,15 +9,13 @@ function cleanEnv(value?: string): string | undefined {
 }
 
 /**
- * Creates a server-side Supabase client using SUPABASE_SERVICE_ROLE_KEY for privileged write operations.
+ * Creates a server-side Supabase client using SUPABASE_SERVICE_ROLE_KEY strictly.
+ * Never falls back to the anon key so locked-down RLS queries fail loudly instead of silently degrading.
  * IMPORTANT: This client MUST ONLY be instantiated and used in server-side contexts.
  */
 export function getSupabaseAdminClient(): SupabaseClient | null {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const rawServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  const supabaseUrl = cleanEnv(rawUrl);
-  const serviceKey = cleanEnv(rawServiceKey);
+  const supabaseUrl = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const serviceKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   if (!supabaseUrl || !serviceKey) {
     return null;
@@ -32,14 +30,12 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
 }
 
 /**
- * Creates a Supabase client using public credentials for read‑only operations.
+ * Creates a Supabase client using public anon credentials strictly.
+ * Never falls back to SUPABASE_SERVICE_ROLE_KEY.
  */
 export function getSupabaseClient(): SupabaseClient | null {
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const rawAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  const supabaseUrl = cleanEnv(rawUrl);
-  const anonKey = cleanEnv(rawAnonKey);
+  const supabaseUrl = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const anonKey = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
   if (!supabaseUrl || !anonKey) {
     return null;

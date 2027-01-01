@@ -2,11 +2,13 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { getAllGalleriesWithSelections } from "@/lib/services/gallery-service";
 import { DashboardTable } from "@/components/admin/DashboardTable";
+import { logoutAdminAction } from "@/app/admin/actions";
 
 export const metadata: Metadata = {
   title: "Client Selections Dashboard | Photographer Admin",
   description:
-    "Hidden minimalist dashboard for reviewing published client galleries, selection statuses, and photo filenames.",
+    "Private dashboard for reviewing published client galleries, selection statuses, and photo filenames.",
+  robots: { index: false, follow: false },
 };
 
 // Revalidate on every request so new client submissions reflect immediately
@@ -62,6 +64,15 @@ export default async function AdminDashboardPage() {
             >
               Editor Workspace
             </Link>
+
+            <form action={logoutAdminAction}>
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/50 text-zinc-400 hover:text-red-300 border border-zinc-800 hover:border-red-500/30 transition-colors"
+              >
+                Logout
+              </button>
+            </form>
           </div>
         </div>
       </header>

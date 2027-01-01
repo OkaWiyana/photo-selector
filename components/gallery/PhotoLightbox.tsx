@@ -1,8 +1,61 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
 import Image from "next/image";
 import { Photo } from "@/lib/types/gallery";
+
+function LightboxImage({ photo }: { photo: Photo }) {
+  const [src, setSrc] = useState(photo.src);
+  const [failed, setFailed] = useState(false);
+
+  const handleError = () => {
+    if (photo.thumbnailSrc && src !== photo.thumbnailSrc && src === photo.src) {
+      setSrc(photo.thumbnailSrc);
+    } else if (
+      src.startsWith("https://drive.google.com") &&
+      photo.id &&
+      !photo.id.startsWith("photo-")
+    ) {
+      setSrc(`/api/drive-image/${photo.id}?sz=w1200`);
+    } else {
+      setFailed(true);
+    }
+  };
+
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 text-center px-6 py-10 rounded-2xl bg-zinc-900/90 border border-zinc-800">
+        <p className="text-sm font-medium text-zinc-200">
+          Preview foto gagal dimuat
+        </p>
+        <p className="text-xs text-zinc-400 font-mono">{photo.name}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setSrc(photo.src);
+          }}
+          className="mt-2 px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700"
+        >
+          Coba Lagi
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={photo.name}
+      fill
+      className="object-contain transition-opacity duration-200"
+      sizes="100vw"
+      referrerPolicy="no-referrer"
+      onError={handleError}
+      priority
+    />
+  );
+}
 
 interface PhotoLightboxProps {
   photos: Photo[];
@@ -122,15 +175,7 @@ export function PhotoLightbox({
 
         {/* Image Display */}
         <div className="relative w-full h-full max-w-5xl max-h-[75vh] flex items-center justify-center">
-          <Image
-            src={currentPhoto.src}
-            alt={currentPhoto.name}
-            fill
-            className="object-contain transition-opacity duration-200"
-            sizes="100vw"
-            referrerPolicy="no-referrer"
-            priority
-          />
+          <LightboxImage key={currentPhoto.id} photo={currentPhoto} />
         </div>
 
         {/* Next Button */}

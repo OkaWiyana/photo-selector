@@ -5,14 +5,9 @@ import Link from "next/link";
 interface GalleryErrorStateProps {
   type: "NOT_FOUND" | "INACCESSIBLE_FOLDER" | "NO_IMAGES_FOUND" | "MISSING_CREDENTIALS" | "API_ERROR";
   message?: string;
-  serviceAccountEmail?: string;
 }
 
-export function GalleryErrorState({
-  type,
-  message,
-  serviceAccountEmail = process.env.NEXT_PUBLIC_SERVICE_ACCOUNT_EMAIL || "photo-selector@...",
-}: GalleryErrorStateProps) {
+export function GalleryErrorState({ type, message }: GalleryErrorStateProps) {
   const getErrorContent = () => {
     switch (type) {
       case "NOT_FOUND":
@@ -24,35 +19,35 @@ export function GalleryErrorState({
         };
       case "INACCESSIBLE_FOLDER":
         return {
-          title: "Google Drive Folder Inaccessible",
+          title: "Gallery Unavailable",
           description:
-            message ||
-            "The Google Drive folder cannot be accessed. Make sure the folder is set to 'Anyone with the link can view' or shared with the Service Account email.",
-          actionText: "Back to Admin",
-          actionUrl: "/admin",
+            "This gallery folder is currently inaccessible. Please contact your photographer to check the folder sharing settings.",
+          actionText: "Return to Home",
+          actionUrl: "/",
         };
       case "NO_IMAGES_FOUND":
         return {
-          title: "No Image Files Found",
+          title: "No Photos Found",
           description:
-            "This Google Drive folder does not contain any supported image files (JPG, PNG, WEBP, etc.).",
-          actionText: "Back to Admin",
-          actionUrl: "/admin",
+            "This gallery does not contain any supported image files yet. Please check back later or contact your photographer.",
+          actionText: "Return to Home",
+          actionUrl: "/",
         };
       case "MISSING_CREDENTIALS":
         return {
-          title: "Server Configuration Required",
+          title: "Gallery Temporarily Unavailable",
           description:
-            "Google Drive API credentials (GOOGLE_SERVICE_ACCOUNT_EMAIL & GOOGLE_PRIVATE_KEY) are not set in the server environment variables.",
-          actionText: "Back to Admin",
-          actionUrl: "/admin",
+            "The gallery service is temporarily unconfigured. Please contact your photographer.",
+          actionText: "Return to Home",
+          actionUrl: "/",
         };
       default:
         return {
           title: "Failed to Load Gallery",
-          description: message || "An error occurred while connecting to Google Drive API.",
-          actionText: "Try Again",
-          actionUrl: "#",
+          description:
+            message || "An error occurred while loading the gallery. Please try again later.",
+          actionText: "Return to Home",
+          actionUrl: "/",
         };
     }
   };
@@ -75,13 +70,6 @@ export function GalleryErrorState({
 
         <h2 className="text-xl font-bold text-white mt-1">{content.title}</h2>
         <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{content.description}</p>
-
-        {type === "INACCESSIBLE_FOLDER" && serviceAccountEmail && (
-          <div className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs font-mono text-zinc-300 text-left mt-2">
-            <span className="text-zinc-500 block mb-1">Service Account Email:</span>
-            <code className="text-emerald-400 select-all break-all">{serviceAccountEmail}</code>
-          </div>
-        )}
 
         <div className="flex items-center justify-center gap-3 w-full mt-4">
           <Link

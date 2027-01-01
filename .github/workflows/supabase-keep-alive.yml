@@ -11,5 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Keep Alive Endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -s -f "https://kala-archives.vercel.app/api/cron/keep-alive" || exit 1
+          if [ -n "$CRON_SECRET" ]; then
+            curl -s -f -H "Authorization: Bearer $CRON_SECRET" "https://kala-archives.vercel.app/api/cron/keep-alive" || exit 1
+          else
+            curl -s -f "https://kala-archives.vercel.app/api/cron/keep-alive" || exit 1
+          fi

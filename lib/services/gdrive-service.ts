@@ -51,7 +51,7 @@ type DriveFile = {
 export async function fetchPhotosFromDriveFolder(
   folderId: string
 ): Promise<FetchDrivePhotosResult> {
-  if (!folderId || folderId.trim() === "") {
+  if (!folderId || !/^[a-zA-Z0-9_-]{10,120}$/.test(folderId.trim())) {
     return {
       photos: [],
       error: "INACCESSIBLE_FOLDER",
